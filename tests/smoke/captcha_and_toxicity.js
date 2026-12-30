@@ -20,12 +20,12 @@ async function main() {
 
   // Setup guild configuration
   await pool.query(
-    `INSERT INTO guilds (guild_id, mod_log_channel_id, captcha_enabled, verified_role_id, toxicity_enabled, toxicity_action, captcha_channel_id)
+    `INSERT INTO guilds (guild_id, mod_log_channel_id, captcha_enabled, verified_role_ids, toxicity_enabled, toxicity_action, captcha_channel_id)
      VALUES (?, ?, 1, ?, 1, 'warn', NULL)
      ON DUPLICATE KEY UPDATE 
        mod_log_channel_id = VALUES(mod_log_channel_id),
        captcha_enabled = VALUES(captcha_enabled),
-       verified_role_id = VALUES(verified_role_id),
+       verified_role_ids = VALUES(verified_role_ids),
        toxicity_enabled = VALUES(toxicity_enabled),
        toxicity_action = VALUES(toxicity_action),
        captcha_channel_id = NULL`,
@@ -134,13 +134,15 @@ async function main() {
       expiresAt: Date.now() + 60_000,
     });
 
+    // No captcha channel is configured here: the prompt was left behind in another channel.
+    const editReplies = [];
     const mockInteraction = {
       customId: `captcha_pick_1509540000000000001_0`,
       user: { id: '1509540000000000001' },
       guild: mockGuild,
       channel: mockChannel,
       deferUpdate: async () => {},
-      reply: async () => {}
+      editReply: async (payload) => { editReplies.push(payload); }
     };
 
     const handled = await captcha.dispatch(mockInteraction);
@@ -151,7 +153,8 @@ async function main() {
 
     assert.equal(assignedRoles.length, 1);
     assert.equal(assignedRoles[0].roleId, VERIFIED_ROLE_ID);
-    assert.equal(deletedChannels.length, 1);
+    assert.equal(deletedChannels.length, 0, 'solving a captcha never deletes a channel');
+    assert.equal(editReplies.length, 1, 'user sees the success text');
     assert.equal(sentEmbeds.length, 1);
     assert.equal(sentEmbeds[0].toJSON().title, '✅ User verifiziert');
 
@@ -181,7 +184,7 @@ async function main() {
       guild: mockGuild,
       channel: mockChannel,
       deferUpdate: async () => {},
-      reply: async (payload) => {
+      editReply: async (payload) => {
         replies.push(payload);
       }
     };
@@ -193,7 +196,8 @@ async function main() {
 
     assert.equal(kickedUsers.length, 1);
     assert.equal(kickedUsers[0], 'Oreo: Captcha-Verifizierung fehlgeschlagen (3 Fehlversuche)');
-    assert.equal(deletedChannels.length, 1);
+    assert.equal(deletedChannels.length, 0, 'failing a captcha never deletes a channel');
+    assert.equal(replies.length, 1, 'user sees the failure text');
 
     console.log('   Test 3 passed');
   }

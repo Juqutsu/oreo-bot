@@ -389,6 +389,17 @@ CREATE TABLE IF NOT EXISTS pending_verifications (
 -- ============================================================
 ALTER TABLE guild_users ADD COLUMN level INT UNSIGNED NULL;
 
+-- ============================================================
+-- Stage 26 Migration: Single role columns → role lists
+-- The bot only reads the lists. An existing list wins. Safe to replay: once a
+-- single column is NULL, its row is no longer touched. MySQL assigns left to
+-- right, so the list is filled before the old column is cleared.
+-- ============================================================
+UPDATE guilds SET join_role_ids = COALESCE(NULLIF(join_role_ids, ''), join_role_id), join_role_id = NULL
+  WHERE join_role_id IS NOT NULL;
+UPDATE guilds SET verified_role_ids = COALESCE(NULLIF(verified_role_ids, ''), verified_role_id), verified_role_id = NULL
+  WHERE verified_role_id IS NOT NULL;
+
 
 
 

@@ -43,7 +43,6 @@ const CHANNEL_LABEL = {
 };
 
 const FEATURE_CHOICES = [
-  { name: 'automod', value: 'automod' },
   { name: 'log_profile', value: 'log_profile' },
   { name: 'log_join_leave', value: 'log_join_leave' },
   { name: 'log_voice', value: 'log_voice' },
@@ -54,7 +53,6 @@ const FEATURE_CHOICES = [
 
 // feature → DB-Spalte
 const FEATURE_COLUMN = {
-  automod: 'automod_enabled',
   log_profile: 'log_profile_enabled',
   log_join_leave: 'log_join_leave_enabled',
   log_voice: 'log_voice_enabled',
@@ -743,14 +741,10 @@ async function handleFeatureSet(interaction) {
     });
   }
 
-  let message;
-  if (name === 'automod' && value) {
-    message = `Feature \`automod\` aktiviert.`;
-  } else {
-    message = `Feature \`${name}\` ${value ? 'aktiviert' : 'deaktiviert'}.`;
-  }
-
-  return interaction.reply({ content: message, flags: MessageFlags.Ephemeral });
+  return interaction.reply({
+    content: `Feature \`${name}\` ${value ? 'aktiviert' : 'deaktiviert'}.`,
+    flags: MessageFlags.Ephemeral,
+  });
 }
 
 const ACTION_ICON = { timeout: '⏱️', kick: '👢', ban: '🔨' };
@@ -953,7 +947,7 @@ async function handleSecuritySetCaptcha(interaction) {
     if (enabled) {
       // 1. Resolve/create verified role
       if (!verifiedRole) {
-        const verifiedRoleId = await config.getVerifiedRoleId(guild.id);
+        const [verifiedRoleId] = await config.getVerifiedRoleIds(guild.id);
         if (verifiedRoleId) {
           verifiedRole = guild.roles.cache.get(verifiedRoleId) || await guild.roles.fetch(verifiedRoleId).catch(() => null);
         }
@@ -1229,8 +1223,6 @@ async function handleShow(interaction) {
   const leaveChannelLine = leaveId ? `<#${leaveId}>` : '(nicht konfiguriert)';
 
   // Features
-  const automodOn = Boolean(guildRow?.automod_enabled);
-  const automodLine = automodOn ? '✅ aktiv' : '❌ deaktiviert';
   const minAge = guildRow?.min_account_age_days ? Number(guildRow.min_account_age_days) : 0;
   const minAgeLine = minAge > 0 ? `⚠️ Flag unter ${minAge} Tagen` : '❌ inaktiv';
   const warnDecay = guildRow?.warn_decay_days ? Number(guildRow.warn_decay_days) : 0;
@@ -1337,7 +1329,7 @@ async function handleShow(interaction) {
     .setColor(0x5865f2)
     .addFields(
       { name: '📺 Channels',     value: `Report: ${reportLine}\nMod-Log: ${modlogLine}\nMsg-Log: ${msglogLine}\nServer-Log: ${serverlogLine}\nWelcome-Channel: ${welcomeChannelLine}\nLeave-Channel: ${leaveChannelLine}`, inline: false },
-      { name: '⚙️ Sicherheits- & Mod-Features', value: `Automod: ${automodLine}\nKontoalters-Prüfung: ${minAgeLine}\nVerwarnungs-Verfall: ${warnDecayLine}\nMute-Rolle: ${mutedRoleLine}\nToxizitäts-Filter: ${toxicityEnabledLine}\nVoice-Recognition: ${voiceLineShow}\nLevel-Perms: ${levelPermsLine}`, inline: false },
+      { name: '⚙️ Sicherheits- & Mod-Features', value: `Kontoalters-Prüfung: ${minAgeLine}\nVerwarnungs-Verfall: ${warnDecayLine}\nMute-Rolle: ${mutedRoleLine}\nToxizitäts-Filter: ${toxicityEnabledLine}\nVoice-Recognition: ${voiceLineShow}\nLevel-Perms: ${levelPermsLine}`, inline: false },
       { name: '🔐 Beitritt & Verifizierung', value: `Captcha-Verifizierung: ${captchaEnabledLine}\nJoin-Rolle(n): ${joinRolesLine}`, inline: false },
       { name: '👋 Willkommens- & Leave-System', value: `Welcome-Card: ${welcomeLineShow}\nLeave-Card: ${leaveLineShow}`, inline: false },
       { name: '📁 Server-Logs',  value: serverLogToggles, inline: false },

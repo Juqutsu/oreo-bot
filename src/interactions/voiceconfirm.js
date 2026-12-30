@@ -126,8 +126,18 @@ async function dispatch(interaction) {
       return true;
     }
     const durationMs = 5 * 60 * 1000;
-    await targetMember.timeout(durationMs, `Sprach-Mute durch ${interaction.user.tag} (bestätigt)`).catch(() => {});
-    await targetMember.voice.setMute(true, `Sprach-Mute durch ${interaction.user.tag}`).catch(() => {});
+    // Only the timeout, no server mute: Discord lifts a timeout by itself, a server mute
+    // would stay until someone removes it by hand.
+    try {
+      await targetMember.timeout(durationMs, `Sprach-Mute durch ${interaction.user.tag} (bestätigt)`);
+    } catch (err) {
+      console.error('[voiceconfirm] timeout failed:', err);
+      await interaction.update({
+        content: `❌ <@${targetMember.id}> konnte nicht stummgeschaltet werden. Vermutlich ist Oreos Rolle nicht hoch genug.`,
+        components: [],
+      }).catch(() => null);
+      return true;
+    }
 
     let caseNumber = null;
     try {

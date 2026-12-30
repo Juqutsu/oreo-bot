@@ -17,6 +17,7 @@ const escalations = require('../escalations');
 const { parseDuration, MAX_TIMEOUT_MS } = require('../duration');
 const { getPool } = require('../db');
 const { buildModLogEmbed } = require('../modlog');
+const { validateModTarget } = require('../modGuards');
 
 const COLOR_OPEN          = 0xFEE75C;
 const COLOR_INVESTIGATING = 0x5865F2;
@@ -325,6 +326,13 @@ async function handleModalResolve(interaction, reportId, action) {
   }
   if (action !== 'none' && !targetUser) {
     return interaction.editReply({ content: 'User konnte nicht aufgelöst werden.' });
+  }
+
+  // Same target rules as the slash commands (self, bot, owner, role hierarchy).
+  // Users who left can still be banned or warned.
+  if (action !== 'none') {
+    const guard = await validateModTarget(interaction, targetUser, { action, requireMember: false });
+    if (!guard.ok) return interaction.editReply({ content: guard.message });
   }
 
   // 4. Execute Discord-action (warn has none; cases is the only record for warn)
