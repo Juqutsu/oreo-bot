@@ -218,7 +218,7 @@ async function main() {
 
     assert.equal(handled, true);
     assert.ok(timeoutReason && timeoutReason.includes('bestätigt'), 'timeout applied with confirmed reason');
-    assert.equal(muteCalled, true, 'voice.setMute applied');
+    assert.equal(muteCalled, false, 'no server mute: nothing would ever lift it, the timeout already silences the user');
     assert.equal(pending.has('4'), false);
 
     const finalUpdate = interaction._updates[0];
@@ -236,6 +236,33 @@ async function main() {
 
     assert.equal(modLogChannel._sent.length, 1, 'modlog entry was posted');
     console.log('✓ Test 6 passed (confirmed voice-mute writes case + modlog)');
+  }
+
+  // ---------- Test 6b: a rejected timeout is reported and leaves no case ----------
+  {
+    await getPool().query('DELETE FROM infractions WHERE guild_id = ?', [GUILD]);
+    const targetMember = {
+      id: TARGET_ID,
+      user: { id: TARGET_ID, tag: 'Ziel#0001', displayAvatarURL: () => 'https://cdn.discord.example/ziel.png' },
+      timeout: async () => { throw new Error('Missing Permissions'); },
+      voice: { setMute: async () => {} },
+    };
+    const voiceChannel = { id: 'vc-1', name: 'Lounge', members: new Map([[TARGET_ID, targetMember]]) };
+    pending.set('4b', {
+      action: 'mute',
+      guildId: GUILD,
+      voiceChannelId: voiceChannel.id,
+      requesterId: REQUESTER_ID,
+      targetId: TARGET_ID,
+      expiresAt: Date.now() + 60_000,
+    });
+    const interaction = makeInteraction({ customId: 'voiceconfirm:ok:4b', userId: REQUESTER_ID, guild: makeMockGuild({ voiceChannel }) });
+
+    await voiceConfirm.dispatch(interaction);
+    assert.ok(interaction._updates[0].content.startsWith('❌'), 'failure is reported');
+    const [rows] = await getPool().query('SELECT id FROM infractions WHERE guild_id = ?', [GUILD]);
+    assert.equal(rows.length, 0, 'no case for a punishment that never happened');
+    console.log('✓ Test 6b passed (failed timeout reported, no case)');
   }
 
   // ---------- Test 7: confirmed mute when target left the guild ----------
