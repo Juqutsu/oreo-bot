@@ -56,7 +56,7 @@ function invalidateBadWordsCache(guildId) {
 /**
  * Liest die Config-Row einer Guild aus `guilds`. Gecacht für ROW_CACHE_TTL_MS.
  * @param {string} guildId
- * @returns {Promise<{mod_log_channel_id: string|null, report_channel_id: string|null, automod_enabled: number}|null>}
+ * @returns {Promise<{mod_log_channel_id: string|null, report_channel_id: string|null}|null>}
  */
 async function readGuildRow(guildId) {
   const cached = rowCache.get(guildId);
@@ -71,12 +71,12 @@ async function readGuildRow(guildId) {
 
   const fetchPromise = (async () => {
     const [rows] = await getPool().execute(
-      'SELECT mod_log_channel_id, report_channel_id, msg_log_channel_id, server_log_channel_id, min_account_age_days, warn_decay_days, muted_role_id, automod_enabled, captcha_enabled, verified_role_id, join_role_id, join_role_ids, verified_role_ids, unverified_role_ids, toxicity_enabled, toxicity_action, captcha_channel_id, log_profile_enabled, log_join_leave_enabled, log_voice_enabled, log_invite_enabled, log_roles_enabled, log_messages_enabled, welcome_channel_id, leave_channel_id, welcome_enabled, leave_enabled, welcome_message, leave_message, welcome_bg_url, leave_bg_url, welcome_accent_color, welcome_text_color, leave_accent_color, leave_text_color, voice_rec_enabled, voice_rec_channel_id, voice_rec_message, welcome_banner_enabled, leave_banner_enabled, welcome_banner_text, leave_banner_text FROM guilds WHERE guild_id = ?',
+      'SELECT mod_log_channel_id, report_channel_id, msg_log_channel_id, server_log_channel_id, min_account_age_days, warn_decay_days, muted_role_id, captcha_enabled, join_role_ids, verified_role_ids, unverified_role_ids, toxicity_enabled, toxicity_action, captcha_channel_id, log_profile_enabled, log_join_leave_enabled, log_voice_enabled, log_invite_enabled, log_roles_enabled, log_messages_enabled, welcome_channel_id, leave_channel_id, welcome_enabled, leave_enabled, welcome_message, leave_message, welcome_bg_url, leave_bg_url, welcome_accent_color, welcome_text_color, leave_accent_color, leave_text_color, voice_rec_enabled, voice_rec_channel_id, voice_rec_message, welcome_banner_enabled, leave_banner_enabled, welcome_banner_text, leave_banner_text FROM guilds WHERE guild_id = ?',
       [guildId],
     );
     const row = rows[0] ?? null;
     // Only write to cache if generation hasn't changed (invalidation hasn't occurred).
-    if (rowCacheGeneration.get(guildId) === generationAtFetchStart) {
+    if ((rowCacheGeneration.get(guildId) ?? 0) === generationAtFetchStart) {
       rowCache.set(guildId, { row, fetchedAt: Date.now() });
     }
     return row;
@@ -111,16 +111,6 @@ async function getModLogChannelId(guildId) {
 async function getReportChannelId(guildId) {
   const row = await readGuildRow(guildId);
   return row?.report_channel_id ? String(row.report_channel_id) : null;
-}
-
-/**
- * Liefert ob automod für die Guild aktiviert ist. Default: false.
- * @param {string} guildId
- * @returns {Promise<boolean>}
- */
-async function isAutomodEnabled(guildId) {
-  const row = await readGuildRow(guildId);
-  return Boolean(row?.automod_enabled);
 }
 
 /**
@@ -197,19 +187,11 @@ async function setCaptchaEnabled(guildId, enabled) {
 }
 
 /**
- * Liefert die verifizierte Rolle.
- */
-async function getVerifiedRoleId(guildId) {
-  const row = await readGuildRow(guildId);
-  return row?.verified_role_id ? String(row.verified_role_id) : null;
-}
-
-/**
- * Setzt die verifizierte Rolle.
+ * Setzt genau eine verifizierte Rolle (ersetzt die ganze Liste).
  */
 async function setVerifiedRoleId(guildId, roleId) {
   await getPool().execute(
-    'UPDATE guilds SET verified_role_id = ? WHERE guild_id = ?',
+    'UPDATE guilds SET verified_role_ids = ? WHERE guild_id = ?',
     [roleId || null, guildId]
   );
   invalidateGuildRowCache(guildId);
@@ -222,14 +204,11 @@ function parseRolesList(str) {
 }
 
 /**
- * Liefert die Liste aller Join-Rollen (mit Fallback auf getJoinRoleId).
+ * Liefert die Liste aller Join-Rollen.
  */
 async function getJoinRoleIds(guildId) {
   const row = await readGuildRow(guildId);
-  const list = parseRolesList(row?.join_role_ids);
-  if (list.length > 0) return list;
-  // Fallback to single old role if configured
-  return row?.join_role_id ? [String(row.join_role_id)] : [];
+  return parseRolesList(row?.join_role_ids);
 }
 
 /**
@@ -263,14 +242,11 @@ async function removeJoinRoleId(guildId, roleId) {
 }
 
 /**
- * Liefert die Liste aller verifizierten Rollen (mit Fallback auf getVerifiedRoleId).
+ * Liefert die Liste aller verifizierten Rollen.
  */
 async function getVerifiedRoleIds(guildId) {
   const row = await readGuildRow(guildId);
-  const list = parseRolesList(row?.verified_role_ids);
-  if (list.length > 0) return list;
-  // Fallback to single old role if configured
-  return row?.verified_role_id ? [String(row.verified_role_id)] : [];
+  return parseRolesList(row?.verified_role_ids);
 }
 
 /**
@@ -342,19 +318,11 @@ async function removeUnverifiedRoleId(guildId, roleId) {
 }
 
 /**
- * Liefert die Join-Rolle (Auto-Role). Deprecated.
- */
-async function getJoinRoleId(guildId) {
-  const row = await readGuildRow(guildId);
-  return row?.join_role_id ? String(row.join_role_id) : null;
-}
-
-/**
- * Setzt die Join-Rolle (Auto-Role). Deprecated.
+ * Setzt genau eine Join-Rolle (ersetzt die ganze Liste).
  */
 async function setJoinRoleId(guildId, roleId) {
   await getPool().execute(
-    'UPDATE guilds SET join_role_id = ? WHERE guild_id = ?',
+    'UPDATE guilds SET join_role_ids = ? WHERE guild_id = ?',
     [roleId || null, guildId]
   );
   invalidateGuildRowCache(guildId);
@@ -420,7 +388,7 @@ async function getBadWords(guildId) {
     const words = rows.map((r) => r.word);
     const normalized = words.map((word) => ({ word, normalized: normalize(word) }));
     // Only write to cache if generation hasn't changed (invalidation hasn't occurred).
-    if (badWordsCacheGeneration.get(guildId) === generationAtFetchStart) {
+    if ((badWordsCacheGeneration.get(guildId) ?? 0) === generationAtFetchStart) {
       badWordsCache.set(guildId, { words, normalized, fetchedAt: Date.now() });
     }
     return words;
@@ -920,10 +888,8 @@ module.exports = {
   getWarnDecayDays,
   getMutedRoleId,
   setMutedRoleId,
-  isAutomodEnabled,
   getCaptchaEnabled,
   setCaptchaEnabled,
-  getVerifiedRoleId,
   setVerifiedRoleId,
   getToxicityEnabled,
   setToxicityEnabled,
@@ -979,7 +945,6 @@ module.exports = {
   setWelcomeBannerText,
   getLeaveBannerText,
   setLeaveBannerText,
-  getJoinRoleId,
   setJoinRoleId,
   getJoinRoleIds,
   addJoinRoleId,
