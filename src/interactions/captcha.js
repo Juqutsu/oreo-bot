@@ -272,22 +272,13 @@ async function dispatch(interaction) {
         console.error('[captcha] failed to send modlog entry:', err);
       }
 
-      const captchaChannelId = await config.getCaptchaChannelId(guild.id);
-      const isGlobal = captchaChannelId && (interaction.channel.id === captchaChannelId);
-
-      if (isGlobal) {
-        await interaction.editReply({
-          content: roleError
-            ? `⚠️ **Captcha gelöst, aber Rolle konnte nicht zugewiesen werden:** \`${roleError.message}\`\nBitte wende dich an einen Admin.`
-            : '✅ **Erfolgreich verifiziert!** Du hast nun vollen Zugriff auf den Server.',
-          embeds: [],
-          components: [],
-        }).catch(() => null);
-      } else {
-        setTimeout(async () => {
-          await interaction.channel.delete('Oreo: Verifizierung abgeschlossen.').catch(() => null);
-        }, 1500);
-      }
+      await interaction.editReply({
+        content: roleError
+          ? `⚠️ **Captcha gelöst, aber Rolle konnte nicht zugewiesen werden:** \`${roleError.message}\`\nBitte wende dich an einen Admin.`
+          : '✅ **Erfolgreich verifiziert!** Du hast nun vollen Zugriff auf den Server.',
+        embeds: [],
+        components: [],
+      }).catch(() => null);
     } else {
       if (attempt < 3) {
         const puzzle = generatePuzzle(guild.id, targetUserId, attempt + 1);
@@ -321,20 +312,11 @@ async function dispatch(interaction) {
           console.error('[captcha] failed to send modlog entry:', err);
         }
 
-        const captchaChannelId = await config.getCaptchaChannelId(guild.id);
-        const isGlobal = captchaChannelId && (interaction.channel.id === captchaChannelId);
-
-        if (isGlobal) {
-          await interaction.editReply({
-            content: '❌ **Verifizierung fehlgeschlagen.** Du wurdest vom Server gekickt.',
-            embeds: [],
-            components: [],
-          }).catch(() => null);
-        } else {
-          setTimeout(async () => {
-            await interaction.channel.delete('Oreo: Verifizierung failed.').catch(() => null);
-          }, 1500);
-        }
+        await interaction.editReply({
+          content: '❌ **Verifizierung fehlgeschlagen.** Du wurdest vom Server gekickt.',
+          embeds: [],
+          components: [],
+        }).catch(() => null);
       }
     }
     return true;

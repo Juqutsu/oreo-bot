@@ -196,7 +196,7 @@ async function main() {
       guild: mockGuild,
       channel: mockChannel,
       deferUpdate: async () => {},
-      reply: async () => {}
+      editReply: async () => {}
     };
 
     const handled = await captcha.dispatch(mockInteraction);
@@ -247,7 +247,7 @@ async function main() {
       guild: mockGuild,
       channel: mockChannel,
       deferUpdate: async () => {},
-      reply: async () => {}
+      editReply: async () => {}
     };
 
     await captcha.dispatch(mockInteraction);
